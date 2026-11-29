@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2 (2026-11-29)
+
+- Russian preset: Mad eturnercus no longer spawns on its own during a moon (removed from `spawns` in `bosses.yml`) and Little eturnercus has horde weight 0, so it never appears in the horde. Both stay defined: `/luna boss mad_eturnercus` still works and the boss still summons Little eturnercus with `SUMMON`.
+
 ## 1.2.1 (2026-11-23)
 
 - Horde mobs get per-hit caps too: `horde.max-damage` (raw damage before armor, default 30), `horde.max-hit` (after armor, default 10) and `horde.max-hit-fraction` (default 0.5). Bosses get `difficulty.bosses.max-damage` (default 40) and a per-boss `max-damage`. Capping raw damage before armor keeps Netherite and Protection useful at any difficulty: at x10 Black Moon a full Netherite Protection IV player takes at most 4.75 per horde hit, an unarmored one 10.

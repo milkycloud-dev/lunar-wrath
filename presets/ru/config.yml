@@ -728,7 +728,7 @@ horde:
     - id: little_eturnercus
       type: ZOMBIE
       skin: eturnercus
-      weight: 7
+      weight: 0
       health: 40
       damage-multiplier: 1.5
       speed-multiplier: 1.04
