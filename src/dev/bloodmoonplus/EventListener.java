@@ -265,15 +265,20 @@ public final class EventListener implements Listener {
          return;
       }
       double min = this.plugin.getConfig().getDouble("nether-wither.min-damage", 0.0);
+      double pierce = Math.max(0.0, Math.min(1.0, this.plugin.getConfig().getDouble("nether-wither.armor-pierce", 0.0)));
       double lo = e.getDamage();
       double dealt = dealt(e);
-      if (min <= 0.0 || lo <= 0.0 || dealt <= 0.0 || dealt >= min) {
+      if (lo <= 0.0 || dealt <= 0.0) {
          return;
       }
-      double hi = lo * min / dealt;
+      double target = Math.max(min, dealt + pierce * Math.max(0.0, lo - dealt));
+      if (dealt >= target) {
+         return;
+      }
+      double hi = lo * target / dealt;
       for (int i = 0; i < 16; i++) {
          e.setDamage(hi);
-         if (dealt(e) >= min) {
+         if (dealt(e) >= target) {
             break;
          }
          lo = hi;
@@ -282,7 +287,7 @@ public final class EventListener implements Listener {
       for (int i = 0; i < 24; i++) {
          double mid = (lo + hi) / 2.0;
          e.setDamage(mid);
-         if (dealt(e) >= min) {
+         if (dealt(e) >= target) {
             hi = mid;
          } else {
             lo = mid;

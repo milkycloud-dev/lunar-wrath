@@ -111,6 +111,8 @@ nether-wither:
   break-all-blocks: true
   # Armor reduces damage as usual, but a hit never deals less than this after armor, enchantments and effects, in health points (4 = 2 hearts). A shield block still stops it. 0 = off
   min-damage: 0.0
+  # Share of the damage taken away by armor, enchantments and effects that still lands (0 = vanilla, 1 = armor does nothing). Better armor still takes less
+  armor-pierce: 0.0
 
 # ------------------------------------------------------------
 #  BLOCK PLACEMENT DURING THE MOON

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.4 (2026-11-29)
+
+- `nether-wither.armor-pierce`: share of the damage that armor, enchantments and effects take away from a Nether Wither hit that still lands. `0` is vanilla, `1` means armor does nothing. Damage still goes down as armor gets better, so better armor never takes more than worse armor. Applied before `min-damage`.
+- Russian preset: `armor-pierce: 0.35`. A Wither skull on hard: no armor 12, iron about 9.2, diamond about 6.7, Netherite with Protection IV about 5.0 (vanilla 7.68, 3.84 and 1.28).
+
 ## 1.2.3 (2026-11-29)
 
 - New `nether-wither` section (off by default). Withers built by players in the Nether break blocks again: the body, the skulls and the spawn blast break every block in their radius, obsidian included, so a Wither can no longer be boxed in and farmed. Bedrock and other unbreakable blocks stay. Before, every Wither in every world kept terrain intact. Moon bosses and Withers in other worlds are unchanged.
