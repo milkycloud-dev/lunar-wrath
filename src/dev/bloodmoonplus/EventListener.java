@@ -1,6 +1,9 @@
 package dev.bloodmoonplus;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -8,6 +11,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
@@ -26,6 +30,7 @@ import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EnderDragonChangePhaseEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
@@ -42,6 +47,8 @@ import org.bukkit.projectiles.ProjectileSource;
 
 public final class EventListener implements Listener {
    private final BloodMoonPlus plugin;
+   private UUID primedId;
+   private float primedRadius;
 
    EventListener(BloodMoonPlus plugin) {
       this.plugin = plugin;
@@ -172,6 +179,10 @@ public final class EventListener implements Listener {
                                 this.plugin.bosses().isBoss(src) || this.plugin.bosses().isBoss(ent) ||
                                 (ent != null && ent.getScoreboardTags().contains("bloodmoon_boss")) ||
                                 (src != null && src.getScoreboardTags().contains("bloodmoon_boss"));
+      if (this.isNetherWither(src)) {
+         this.breakAll(e, ent);
+         return;
+      }
       if (isBossOrSpecial) {
          e.blockList().clear();
          e.setYield(0.0F);
@@ -198,9 +209,95 @@ public final class EventListener implements Listener {
                                 this.plugin.bosses().isBoss(src) || this.plugin.bosses().isBoss(ent) ||
                                 (ent != null && ent.getScoreboardTags().contains("bloodmoon_boss")) ||
                                 (src != null && src.getScoreboardTags().contains("bloodmoon_boss"));
-      if (isBossOrSpecial) {
+      if (isBossOrSpecial && !this.isNetherWither(src)) {
          e.setFire(false);
       }
+   }
+
+   @EventHandler(
+      priority = EventPriority.MONITOR,
+      ignoreCancelled = true
+   )
+   public void onExplosionPrimed(ExplosionPrimeEvent e) {
+      this.primedId = e.getEntity().getUniqueId();
+      this.primedRadius = e.getRadius();
+   }
+
+   private boolean isNetherWither(Entity src) {
+      return src instanceof Wither w
+         && w.getWorld().getEnvironment() == World.Environment.NETHER
+         && this.plugin.getConfig().getBoolean("nether-wither.enabled", false)
+         && !EventManager.isTagged(w)
+         && !this.plugin.bosses().isBoss(w)
+         && !w.getScoreboardTags().contains("bloodmoon_boss");
+   }
+
+   private void breakAll(EntityExplodeEvent e, Entity ent) {
+      if (!this.plugin.getConfig().getBoolean("nether-wither.break-all-blocks", true)) {
+         return;
+      }
+      double r = ent != null && ent.getUniqueId().equals(this.primedId) ? this.primedRadius : (ent instanceof WitherSkull ? 1.0 : 3.0);
+      this.primedId = null;
+      Block center = e.getLocation().getBlock();
+      Set<Block> have = new HashSet<>(e.blockList());
+      int n = (int)Math.ceil(r);
+      for (int dx = -n; dx <= n; dx++) {
+         for (int dy = -n; dy <= n; dy++) {
+            for (int dz = -n; dz <= n; dz++) {
+               if (dx * dx + dy * dy + dz * dz > r * r) {
+                  continue;
+               }
+               Block b = center.getRelative(dx, dy, dz);
+               if (!b.getType().isAir() && !b.isLiquid() && b.getType().getHardness() >= 0.0F && have.add(b)) {
+                  e.blockList().add(b);
+               }
+            }
+         }
+      }
+   }
+
+   @EventHandler(
+      priority = EventPriority.HIGHEST,
+      ignoreCancelled = true
+   )
+   public void onNetherWitherHit(EntityDamageByEntityEvent e) {
+      if (!(e.getEntity() instanceof Player victim) || !this.isNetherWither(source(e.getDamager()))) {
+         return;
+      }
+      double min = this.plugin.getConfig().getDouble("nether-wither.min-damage", 0.0);
+      double lo = e.getDamage();
+      double dealt = dealt(e);
+      if (min <= 0.0 || lo <= 0.0 || dealt <= 0.0 || dealt >= min) {
+         return;
+      }
+      double hi = lo * min / dealt;
+      for (int i = 0; i < 16; i++) {
+         e.setDamage(hi);
+         if (dealt(e) >= min) {
+            break;
+         }
+         lo = hi;
+         hi *= 2.0;
+      }
+      for (int i = 0; i < 24; i++) {
+         double mid = (lo + hi) / 2.0;
+         e.setDamage(mid);
+         if (dealt(e) >= min) {
+            hi = mid;
+         } else {
+            lo = mid;
+         }
+      }
+      e.setDamage(hi);
+   }
+
+   @SuppressWarnings("deprecation")
+   private static double dealt(EntityDamageByEntityEvent e) {
+      double d = e.getFinalDamage();
+      if (e.isApplicable(EntityDamageEvent.DamageModifier.ABSORPTION)) {
+         d -= e.getDamage(EntityDamageEvent.DamageModifier.ABSORPTION);
+      }
+      return d;
    }
 
    @EventHandler(
@@ -218,6 +315,9 @@ public final class EventListener implements Listener {
    )
    public void onEntityChangeBlock(EntityChangeBlockEvent e) {
       Entity ent = e.getEntity();
+      if (this.isNetherWither(source(ent))) {
+         return;
+      }
       if (ent instanceof EnderDragon || ent instanceof Wither || ent instanceof WitherSkull) {
          e.setCancelled(true);
          return;

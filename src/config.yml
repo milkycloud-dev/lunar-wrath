@@ -103,6 +103,15 @@ wither-control:
   # Other mobs in the __global__ deny-spawn flag that must always stay denied (besides the Wither)
   keep-deny-spawn: []
 
+# Withers built by players in the Nether (moon bosses are not affected)
+nether-wither:
+  # Off: every Wither keeps terrain intact, as everywhere else
+  enabled: false
+  # Body, skulls and the spawn blast break every block in their radius, obsidian included. Bedrock and other unbreakable blocks stay
+  break-all-blocks: true
+  # Armor reduces damage as usual, but a hit never deals less than this after armor, enchantments and effects, in health points (4 = 2 hearts). A shield block still stops it. 0 = off
+  min-damage: 0.0
+
 # ------------------------------------------------------------
 #  BLOCK PLACEMENT DURING THE MOON
 # ------------------------------------------------------------

@@ -1,5 +1,5 @@
 name: BloodMoonPlus
-version: 1.2.2
+version: 1.2.3
 main: dev.bloodmoonplus.BloodMoonPlus
 api-version: '26.2'
 load: POSTWORLD

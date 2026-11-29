@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.3 (2026-11-29)
+
+- New `nether-wither` section (off by default). Withers built by players in the Nether break blocks again: the body, the skulls and the spawn blast break every block in their radius, obsidian included, so a Wither can no longer be boxed in and farmed. Bedrock and other unbreakable blocks stay. Before, every Wither in every world kept terrain intact. Moon bosses and Withers in other worlds are unchanged.
+- `nether-wither.min-damage`: armor still reduces the damage of such a Wither to players, but a hit never deals less than this many health points. A shield block still stops the hit.
+- Russian preset: `nether-wither` is on, `min-damage: 4.0` (2 hearts).
+
 ## 1.2.2 (2026-11-29)
 
 - Russian preset: Mad eturnercus no longer spawns on its own during a moon (removed from `spawns` in `bosses.yml`) and Little eturnercus has horde weight 0, so it never appears in the horde. Both stay defined: `/luna boss mad_eturnercus` still works and the boss still summons Little eturnercus with `SUMMON`.
