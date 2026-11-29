@@ -271,7 +271,11 @@ public final class EpicEffectsManager implements Listener {
             // Piglin paratrooper: long elytra jump and rocket shot
             if (now - lastAction >= 5000L) {
                this.lastActionMap.put(le.getUniqueId(), now);
-               Vector toPlayer = nearest.getLocation().toVector().subtract(le.getLocation().toVector()).normalize();
+               Vector toPlayer = nearest.getLocation().toVector().subtract(le.getLocation().toVector());
+               if (toPlayer.lengthSquared() < 0.01) {
+                  toPlayer = le.getLocation().getDirection();
+               }
+               toPlayer.normalize();
                le.setVelocity(new Vector(toPlayer.getX() * 0.7, 1.15, toPlayer.getZ() * 0.7));
                le.setGliding(true);
                w.playSound(le.getLocation(), Sound.ITEM_ELYTRA_FLYING, 1.0F, 0.9F);
@@ -295,7 +299,11 @@ public final class EpicEffectsManager implements Listener {
                w.spawnParticle(Particle.FLAME, le.getLocation().add(0, 1.2, 0), 16, 0.4, 0.4, 0.4, 0.05);
 
                Location eyeLoc = le.getEyeLocation();
-               Vector dir = nearest.getLocation().add(0, 0.8, 0).toVector().subtract(eyeLoc.toVector()).normalize();
+               Vector dir = nearest.getLocation().add(0, 0.8, 0).toVector().subtract(eyeLoc.toVector());
+               if (dir.lengthSquared() < 0.01) {
+                  dir = eyeLoc.getDirection();
+               }
+               dir.normalize();
                for (double offsetAngle : new double[]{-0.15, 0.0, 0.15}) {
                   Vector shotDir = dir.clone().rotateAroundY(offsetAngle).multiply(0.75);
                   launchFireworkWithVector(eyeLoc, shotDir, Color.ORANGE, Color.RED);
@@ -307,7 +315,11 @@ public final class EpicEffectsManager implements Listener {
 
    private void launchFireworkProjectile(LivingEntity shooter, Location targetLoc) {
       Location origin = shooter.getEyeLocation();
-      Vector dir = targetLoc.toVector().subtract(origin.toVector()).normalize().multiply(0.8);
+      Vector dir = targetLoc.toVector().subtract(origin.toVector());
+      if (dir.lengthSquared() < 0.01) {
+         dir = origin.getDirection();
+      }
+      dir.normalize().multiply(0.8);
       launchFireworkWithVector(origin, dir, Color.RED, Color.YELLOW);
    }
 

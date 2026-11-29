@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.5 (2026-11-29)
+
+- Fixed `Moon tick failed in world ...: x not finite`. When an Incendium piglin stood exactly where its target player was, its jump or shot direction became a zero vector, `normalize()` turned it into NaN and `setVelocity` threw, which stopped the whole moon tick for that world. Such piglins now use their own facing direction.
+
 ## 1.2.4 (2026-11-29)
 
 - `nether-wither.armor-pierce`: share of the damage that armor, enchantments and effects take away from a Nether Wither hit that still lands. `0` is vanilla, `1` means armor does nothing. Damage still goes down as armor gets better, so better armor never takes more than worse armor. Applied before `min-damage`.
