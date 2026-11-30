@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.6 (2026-11-30)
+
+- Bosses no longer destroy item frames, glow item frames, paintings, armor stands, minecarts, boats, display entities or interaction entities. This covers the Ender Dragon, every Wither (player-built, Nether and moon bosses), their skulls and fireballs, and every boss defined in `bosses.yml`. Both the damage event and the hanging-break event are cancelled when the source is a boss. Blocks are unaffected.
+
 ## 1.2.5 (2026-11-29)
 
 - Fixed `Moon tick failed in world ...: x not finite`. When an Incendium piglin stood exactly where its target player was, its jump or shot direction became a zero vector, `normalize()` turned it into NaN and `setVelocity` threw, which stopped the whole moon tick for that world. Such piglins now use their own facing direction.

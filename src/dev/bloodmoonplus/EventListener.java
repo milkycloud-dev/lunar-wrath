@@ -26,6 +26,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EnderDragonChangePhaseEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
@@ -221,6 +222,43 @@ public final class EventListener implements Listener {
    public void onExplosionPrimed(ExplosionPrimeEvent e) {
       this.primedId = e.getEntity().getUniqueId();
       this.primedRadius = e.getRadius();
+   }
+
+   private boolean isBossSource(Entity damager) {
+      Entity src = source(damager);
+      return damager instanceof EnderDragon || damager instanceof Wither || damager instanceof WitherSkull || damager instanceof DragonFireball
+         || src instanceof EnderDragon || src instanceof Wither
+         || this.plugin.bosses().isBoss(src) || this.plugin.bosses().isBoss(damager)
+         || (src != null && src.getScoreboardTags().contains("bloodmoon_boss"))
+         || (damager != null && damager.getScoreboardTags().contains("bloodmoon_boss"));
+   }
+
+   private static boolean isDecoration(Entity e) {
+      return e instanceof org.bukkit.entity.Hanging
+         || e instanceof org.bukkit.entity.ArmorStand
+         || e instanceof org.bukkit.entity.Vehicle
+         || e instanceof org.bukkit.entity.Display
+         || e instanceof org.bukkit.entity.Interaction;
+   }
+
+   @EventHandler(
+      priority = EventPriority.LOWEST,
+      ignoreCancelled = true
+   )
+   public void onBossHitDecoration(EntityDamageByEntityEvent e) {
+      if (isDecoration(e.getEntity()) && this.isBossSource(e.getDamager())) {
+         e.setCancelled(true);
+      }
+   }
+
+   @EventHandler(
+      priority = EventPriority.LOWEST,
+      ignoreCancelled = true
+   )
+   public void onBossBreakHanging(HangingBreakByEntityEvent e) {
+      if (this.isBossSource(e.getRemover())) {
+         e.setCancelled(true);
+      }
    }
 
    private boolean isNetherWither(Entity src) {
