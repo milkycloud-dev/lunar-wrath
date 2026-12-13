@@ -24,7 +24,7 @@ if not javac:
     javac = "javac"
 
 # Discover paper-api and PlaceholderAPI dependencies
-gradle_jars = glob.glob(r"C:\Users\*\.gradle\caches\modules-2\files-2.1\**\*.jar", recursive=True)
+gradle_jars = sorted(glob.glob(r"C:\Users\*\.gradle\caches\modules-2\files-2.1\**\*.jar", recursive=True), reverse=True)
 libs = glob.glob(os.path.join(ROOT, "libs", "*.jar")) + glob.glob(os.path.join(ROOT, "deps", "*.jar"))
 cp = os.pathsep.join(gradle_jars + libs)
 

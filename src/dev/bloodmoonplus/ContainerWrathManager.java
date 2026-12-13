@@ -12,8 +12,14 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.DoubleChest;
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.ChestBoat;
+import org.bukkit.entity.ChestedHorse;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.minecart.HopperMinecart;
 import org.bukkit.entity.minecart.StorageMinecart;
@@ -22,9 +28,16 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.inventory.InventoryMoveItemEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.inventory.InventoryPickupItemEvent;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
+import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.util.Vector;
 
 public final class ContainerWrathManager implements Listener {
@@ -32,7 +45,9 @@ public final class ContainerWrathManager implements Listener {
 
    private boolean enabled = true;
    private final Set<Material> blocked = EnumSet.noneOf(Material.class);
-   private boolean blockMinecarts = true;
+   private boolean blockEntities = true;
+   private boolean blockTransfers = true;
+   private boolean blockDecorations = true;
    private int warningsBeforePunish = 1;
    private int cooldownSeconds = 180;
    private String bossId = "wither_sombra";
@@ -72,14 +87,23 @@ public final class ContainerWrathManager implements Listener {
             }
          }
       } else {
+         addDefaultBlockedMaterials();
+      }
+      // Also dynamically include version-specific storage blocks (copper chests, shelves) if enabled
+      if (cfg.getBoolean("container-wrath.auto-include-new-containers", true)) {
          for (Material m : Material.values()) {
-            if (!m.isLegacy() && (m == Material.CHEST || m == Material.TRAPPED_CHEST || m == Material.BARREL
-               || m == Material.ENDER_CHEST || m.name().endsWith("SHULKER_BOX"))) {
-               this.blocked.add(m);
+            if (!m.isLegacy()) {
+               String n = m.name();
+               if (n.endsWith("COPPER_CHEST") || n.endsWith("_SHELF") || n.equals("SHELF")) {
+                  this.blocked.add(m);
+               }
             }
          }
       }
-      this.blockMinecarts = cfg.getBoolean("container-wrath.block-minecarts", true);
+      boolean legacyMinecarts = cfg.getBoolean("container-wrath.block-minecarts", true);
+      this.blockEntities = cfg.getBoolean("container-wrath.block-entities", legacyMinecarts);
+      this.blockTransfers = cfg.getBoolean("container-wrath.block-transfers", true);
+      this.blockDecorations = cfg.getBoolean("container-wrath.block-decorations", true);
       this.warningsBeforePunish = Math.max(0, cfg.getInt("container-wrath.warnings-before-punish", 1));
       this.cooldownSeconds = Math.max(0, cfg.getInt("container-wrath.punish-cooldown-seconds", 180));
       this.bossId = cfg.getString("container-wrath.boss", "wither_sombra");
@@ -99,6 +123,35 @@ public final class ContainerWrathManager implements Listener {
       this.attempts.clear();
    }
 
+   private void addDefaultBlockedMaterials() {
+      for (Material m : Material.values()) {
+         if (m.isLegacy()) {
+            continue;
+         }
+         String n = m.name();
+         if (m == Material.CHEST
+            || m == Material.TRAPPED_CHEST
+            || m == Material.BARREL
+            || m == Material.ENDER_CHEST
+            || m == Material.HOPPER
+            || m == Material.DROPPER
+            || m == Material.DISPENSER
+            || m == Material.CRAFTER
+            || m == Material.FURNACE
+            || m == Material.BLAST_FURNACE
+            || m == Material.SMOKER
+            || m == Material.BREWING_STAND
+            || m == Material.DECORATED_POT
+            || m == Material.CHISELED_BOOKSHELF
+            || n.endsWith("SHULKER_BOX")
+            || n.endsWith("COPPER_CHEST")
+            || n.endsWith("_SHELF")
+            || n.equals("SHELF")) {
+            this.blocked.add(m);
+         }
+      }
+   }
+
    private boolean isExempt(Player p) {
       if (p.isOp()) return true;
       if (this.exemptCreative && (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR)) {
@@ -114,9 +167,23 @@ public final class ContainerWrathManager implements Listener {
       return this.plugin.events().session(p.getWorld());
    }
 
+   private boolean isBlockedStorageEntity(Entity e) {
+      if (e instanceof StorageMinecart || e instanceof HopperMinecart || e instanceof ChestBoat) {
+         return true;
+      }
+      if (e instanceof ChestedHorse ch) {
+         return ch.isCarryingChest();
+      }
+      return false;
+   }
+
+   private boolean isBlockedDecoration(Entity e) {
+      return e instanceof ItemFrame || e instanceof ArmorStand;
+   }
+
    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = false)
    public void onInteract(PlayerInteractEvent e) {
-      if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getHand() != EquipmentSlot.HAND) {
+      if (e.getAction() != Action.RIGHT_CLICK_BLOCK) {
          return;
       }
       Block b = e.getClickedBlock();
@@ -135,11 +202,32 @@ public final class ContainerWrathManager implements Listener {
 
    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
    public void onInteractEntity(PlayerInteractEntityEvent e) {
-      if (!this.blockMinecarts || e.getHand() != EquipmentSlot.HAND) {
+      Entity t = e.getRightClicked();
+      boolean storage = this.blockEntities && this.isBlockedStorageEntity(t);
+      boolean deco = this.blockDecorations && this.isBlockedDecoration(t);
+      if (!storage && !deco) {
+         return;
+      }
+      Player p = e.getPlayer();
+      EventManager.Session s = this.activeSession(p);
+      if (s == null) {
+         return;
+      }
+      // Allow mounting a chested horse normally (not sneaking); InventoryOpenEvent still blocks opening its chest
+      if (t instanceof ChestedHorse && !p.isSneaking()) {
+         return;
+      }
+      e.setCancelled(true);
+      this.handle(p, s, t.getLocation().add(0.0, 1.0, 0.0));
+   }
+
+   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+   public void onInteractAtEntity(PlayerInteractAtEntityEvent e) {
+      if (!this.blockDecorations) {
          return;
       }
       Entity t = e.getRightClicked();
-      if (!(t instanceof StorageMinecart) && !(t instanceof HopperMinecart)) {
+      if (!(t instanceof ArmorStand)) {
          return;
       }
       Player p = e.getPlayer();
@@ -149,6 +237,108 @@ public final class ContainerWrathManager implements Listener {
       }
       e.setCancelled(true);
       this.handle(p, s, t.getLocation().add(0.0, 1.0, 0.0));
+   }
+
+   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+   public void onArmorStandManipulate(PlayerArmorStandManipulateEvent e) {
+      if (!this.blockDecorations) {
+         return;
+      }
+      Player p = e.getPlayer();
+      EventManager.Session s = this.activeSession(p);
+      if (s == null) {
+         return;
+      }
+      e.setCancelled(true);
+      this.handle(p, s, e.getRightClicked().getLocation().add(0.0, 1.0, 0.0));
+   }
+
+   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+   public void onInventoryOpen(InventoryOpenEvent e) {
+      if (!(e.getPlayer() instanceof Player p)) {
+         return;
+      }
+      EventManager.Session s = this.activeSession(p);
+      if (s == null) {
+         return;
+      }
+      Inventory inv = e.getInventory();
+      InventoryType type = inv.getType();
+      // Never block player's own inventory or utility crafting/enchanting screens
+      if (type == InventoryType.PLAYER
+         || type == InventoryType.CRAFTING
+         || type == InventoryType.CREATIVE
+         || type == InventoryType.WORKBENCH
+         || type == InventoryType.ANVIL
+         || type == InventoryType.ENCHANTING
+         || type == InventoryType.GRINDSTONE
+         || type == InventoryType.LOOM
+         || type == InventoryType.CARTOGRAPHY
+         || type == InventoryType.SMITHING
+         || type == InventoryType.STONECUTTER
+         || type == InventoryType.MERCHANT
+         || type == InventoryType.BEACON) {
+         return;
+      }
+
+      boolean deny = false;
+      Location at = p.getLocation();
+
+      if (type == InventoryType.ENDER_CHEST && this.blocked.contains(Material.ENDER_CHEST)) {
+         deny = true;
+      } else {
+         InventoryHolder holder = inv.getHolder();
+         if (holder instanceof BlockState bs) {
+            if (this.blocked.contains(bs.getType())) {
+               deny = true;
+               at = bs.getLocation().add(0.5, 1.0, 0.5);
+            }
+         } else if (holder instanceof DoubleChest dc) {
+            if (this.blocked.contains(Material.CHEST) || this.blocked.contains(Material.TRAPPED_CHEST)) {
+               deny = true;
+               Location loc = dc.getLocation();
+               if (loc != null) {
+                  at = loc.add(0.5, 1.0, 0.5);
+               }
+            }
+         } else if (this.blockEntities && holder instanceof Entity ent && this.isBlockedStorageEntity(ent)) {
+            deny = true;
+            at = ent.getLocation().add(0.0, 1.0, 0.0);
+         }
+      }
+
+      if (deny) {
+         e.setCancelled(true);
+         this.handle(p, s, at);
+      }
+   }
+
+   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+   public void onInventoryMove(InventoryMoveItemEvent e) {
+      if (!this.enabled || !this.blockTransfers || this.plugin.events() == null) {
+         return;
+      }
+      Location loc = e.getSource().getLocation();
+      if (loc == null) {
+         loc = e.getDestination().getLocation();
+      }
+      if (loc == null || loc.getWorld() == null) {
+         return;
+      }
+      if (this.plugin.events().isActive(loc.getWorld())) {
+         e.setCancelled(true);
+      }
+   }
+
+   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+   public void onInventoryPickup(InventoryPickupItemEvent e) {
+      if (!this.enabled || !this.blockTransfers || this.plugin.events() == null) {
+         return;
+      }
+      World w = e.getItem().getWorld();
+      if (w != null && this.plugin.events().isActive(w)) {
+         e.setCancelled(true);
+      }
    }
 
    private void handle(Player p, EventManager.Session s, Location at) {

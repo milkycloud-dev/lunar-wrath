@@ -22,6 +22,7 @@ final class Keys {
    static NamespacedKey MOON_TYPE;
    static NamespacedKey SKIN;
    static NamespacedKey MINION_OF;
+   static NamespacedKey BLESSED_MOB;
    private static Keys instance;
 
    private Keys() {
@@ -51,5 +52,6 @@ final class Keys {
       MOON_TYPE = new NamespacedKey(p, "moon_type");
       SKIN = new NamespacedKey(p, "skin");
       MINION_OF = new NamespacedKey(p, "minion_of");
+      BLESSED_MOB = new NamespacedKey(p, "blessed_mob");
    }
 }

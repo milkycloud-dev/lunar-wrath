@@ -47,8 +47,10 @@ schedule:
   skip-if-no-players: true      # do not start when the world is empty
   warnings-minutes: [10]        # warnings before a scheduled start
   random:
-    min-per-day: 3
-    max-per-day: 4
+    min-per-day: 2
+    max-per-day: 2
+    weekend-min-per-day: 3
+    weekend-max-per-day: 3
     plan-days: 7
     min-gap-minutes: 90
     min-difficulty: 1.0
@@ -303,8 +305,26 @@ container-wrath:
     - GREEN_SHULKER_BOX
     - RED_SHULKER_BOX
     - BLACK_SHULKER_BOX
-  # Also seal chest and hopper minecarts
+    - HOPPER
+    - DROPPER
+    - DISPENSER
+    - CRAFTER
+    - FURNACE
+    - BLAST_FURNACE
+    - SMOKER
+    - BREWING_STAND
+    - DECORATED_POT
+    - CHISELED_BOOKSHELF
+  # Automatically include version-specific storage blocks (copper chests, shelves)
+  auto-include-new-containers: true
+  # Also seal storage entities (chest/hopper minecarts, chest boats, donkeys/mules/llamas)
+  block-entities: true
+  # Legacy alias for block-entities
   block-minecarts: true
+  # Block hoppers/droppers/minecarts from moving or picking up items during the moon
+  block-transfers: true
+  # Block placing/taking items in armor stands and item frames during the moon
+  block-decorations: true
   # Attempts that only warn before a boss appears
   warnings-before-punish: 1
   # At most one boss per player per this many seconds
@@ -708,3 +728,40 @@ loot:
   require-player-kill: true
   keep-vanilla-drops: false
   glow-rarities: [LEGENDARIO, MITICO]   # these items glow and ignore lava and explosions when dropped
+
+# ------------------------------------------------------------
+#  BLESSING MODE (MANUAL-START ONLY: /luna blessing start [min])
+# ------------------------------------------------------------
+blessing:
+  default-duration-minutes: 15
+  spawn-interval-seconds: 12
+  max-per-player: 4
+  max-total-spawned: 40
+  blessed-mob-chance-multiplier: 2.0
+  buffs-enabled: true
+  announce-rare-drops: true
+  animals:
+    - SHEEP
+    - COW
+    - PIG
+    - CHICKEN
+    - RABBIT
+    - FOX
+    - MOOSHROOM
+    - GOAT
+  loot:
+    - { material: GOLDEN_APPLE, name: "Золотое яблоко", chance: 0.06, min: 1, max: 1, rare: false }
+    - { material: ENCHANTED_GOLDEN_APPLE, name: "Зачарованное золотое яблоко", chance: 0.008, min: 1, max: 1, rare: true }
+    - { material: TOTEM_OF_UNDYING, name: "Тотем бессмертия", chance: 0.015, min: 1, max: 1, rare: true }
+    - { material: DIAMOND, name: "Алмаз", chance: 0.07, min: 1, max: 2, rare: false }
+    - { material: EMERALD, name: "Изумруд", chance: 0.09, min: 1, max: 3, rare: false }
+    - { material: NETHERITE_SCRAP, name: "Незеритовый лом", chance: 0.012, min: 1, max: 1, rare: true }
+    - { material: EXPERIENCE_BOTTLE, name: "Пузырёк опыта", chance: 0.12, min: 2, max: 5, rare: false }
+    - { material: GOLDEN_CARROT, name: "Золотая морковь", chance: 0.12, min: 2, max: 4, rare: false }
+    - { material: ENDER_PEARL, name: "Жемчуг Края", chance: 0.07, min: 1, max: 2, rare: false }
+    - { material: BLAZE_ROD, name: "Огненный стержень", chance: 0.04, min: 1, max: 2, rare: false }
+    - { material: BREEZE_ROD, name: "Стержень вихря", chance: 0.03, min: 1, max: 2, rare: false }
+    - { material: TRIAL_KEY, name: "Ключ испытаний", chance: 0.02, min: 1, max: 1, rare: true }
+    - { material: NAME_TAG, name: "Бирка", chance: 0.03, min: 1, max: 1, rare: false }
+    - { material: SLIME_BALL, name: "Сгусток слизи", chance: 0.06, min: 1, max: 3, rare: false }
+    - { material: FIREWORK_ROCKET, name: "Фейерверк", chance: 0.08, min: 2, max: 4, rare: false }

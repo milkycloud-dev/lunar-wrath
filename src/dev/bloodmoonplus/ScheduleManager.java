@@ -41,8 +41,10 @@ public final class ScheduleManager {
    private List<Integer> warnMin = List.of();
    private ScheduleManager.Mode mode = ScheduleManager.Mode.WEEKLY;
    private int intervalHours = 72;
-   private int randomMinPerDay = 3;
-   private int randomMaxPerDay = 4;
+   private int randomMinPerDay = 2;
+   private int randomMaxPerDay = 2;
+   private int randomWeekendMinPerDay = 3;
+   private int randomWeekendMaxPerDay = 3;
    private int randomPlanDays = 7;
    private int randomMinGapMin = 90;
    private double randomMinDiff = 1.0;
@@ -95,8 +97,10 @@ public final class ScheduleManager {
          this.intervalHours = Math.max(1, c.getInt("schedule.interval-hours", 72));
          this.plugin.getLogger().info("Modo interval: cada " + this.intervalHours + "h reales");
       } else if (this.mode == ScheduleManager.Mode.RANDOM) {
-         this.randomMinPerDay = Math.max(0, c.getInt("schedule.random.min-per-day", 3));
-         this.randomMaxPerDay = Math.max(this.randomMinPerDay, c.getInt("schedule.random.max-per-day", 4));
+         this.randomMinPerDay = Math.max(0, c.getInt("schedule.random.min-per-day", 2));
+         this.randomMaxPerDay = Math.max(this.randomMinPerDay, c.getInt("schedule.random.max-per-day", 2));
+         this.randomWeekendMinPerDay = Math.max(0, c.getInt("schedule.random.weekend-min-per-day", this.randomMinPerDay));
+         this.randomWeekendMaxPerDay = Math.max(this.randomWeekendMinPerDay, c.getInt("schedule.random.weekend-max-per-day", this.randomMaxPerDay));
          this.randomPlanDays = Math.max(1, c.getInt("schedule.random.plan-days", 7));
          this.randomMinGapMin = Math.max(0, c.getInt("schedule.random.min-gap-minutes", 90));
          this.randomMinDiff = Math.max(0.1, c.getDouble("schedule.random.min-difficulty", 1.0));
@@ -107,7 +111,8 @@ public final class ScheduleManager {
          this.ensureRandomHorizon(ZonedDateTime.now(this.zone).toLocalDate());
          this.plugin.getLogger().info(
             "Schedule loaded: random mode ("
-               + this.randomMinPerDay + "-" + this.randomMaxPerDay + "/day, "
+               + this.randomMinPerDay + "-" + this.randomMaxPerDay + "/weekday, "
+               + this.randomWeekendMinPerDay + "-" + this.randomWeekendMaxPerDay + "/weekend, "
                + this.randomPlanDays + "d horizon, diff x"
                + Util.fmt(this.randomMinDiff) + "-x" + Util.fmt(this.randomMaxDiff)
                + ", duration " + this.randomMinDur + "-" + this.randomMaxDur + "m, zone " + this.zone + ")"
@@ -255,8 +260,11 @@ public final class ScheduleManager {
 
    private List<ScheduleManager.Slot> loadOrGenerateRandomDay(LocalDate date) {
       String dateStr = date.toString();
+      boolean weekend = date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY;
+      int minCount = weekend ? this.randomWeekendMinPerDay : this.randomMinPerDay;
+      int maxCount = weekend ? this.randomWeekendMaxPerDay : this.randomMaxPerDay;
       List<Map<?, ?>> saved = this.plugin.data().getRandomSlotsForDate(dateStr);
-      if (saved != null) {
+      if (saved != null && saved.size() >= minCount && saved.size() <= maxCount) {
          List<ScheduleManager.Slot> loaded = new ArrayList<>();
          for (Map<?, ?> m : saved) {
             LocalTime t = parseTime(m.get("time"));
@@ -271,9 +279,9 @@ public final class ScheduleManager {
       }
 
       ThreadLocalRandom rnd = ThreadLocalRandom.current();
-      int count = this.randomMinPerDay == this.randomMaxPerDay
-         ? this.randomMinPerDay
-         : rnd.nextInt(this.randomMinPerDay, this.randomMaxPerDay + 1);
+      int count = minCount == maxCount
+         ? minCount
+         : rnd.nextInt(minCount, maxCount + 1);
       List<Integer> pickedMinutes = new ArrayList<>();
       for (int i = 0; i < count; i++) {
          int chosen = -1;

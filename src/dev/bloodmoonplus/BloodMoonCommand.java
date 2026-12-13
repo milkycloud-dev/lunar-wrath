@@ -24,7 +24,7 @@ import org.bukkit.inventory.ItemStack;
 public final class BloodMoonCommand implements TabExecutor {
    private static final Map<String, String> ALIASES = new LinkedHashMap<>();
    private static final List<String> USE_SUBS = List.of("next", "help");
-   private static final List<String> ADMIN_SUBS = List.of("start", "stop", "blood", "black", "purple", "warn", "countdown", "cancel", "time", "difficulty", "dynamic", "boss", "horde", "killmobs", "lightning", "sound", "evolution", "give", "items", "chances", "reload");
+   private static final List<String> ADMIN_SUBS = List.of("start", "stop", "blood", "black", "purple", "blessing", "warn", "countdown", "cancel", "time", "difficulty", "dynamic", "boss", "horde", "killmobs", "lightning", "sound", "evolution", "give", "items", "chances", "reload");
    private static final Map<String, ScarySound> SCARY_SOUNDS = new LinkedHashMap<>();
 
    private record ScarySound(Sound sound, float pitch, String label) {
@@ -155,6 +155,9 @@ public final class BloodMoonCommand implements TabExecutor {
                case "dynamic":
                   this.dynamic(s, a);
                   break;
+               case "blessing":
+                  this.blessing(s, a);
+                  break;
                default:
                   this.m().send(s, "cmd.usage");
             }
@@ -215,6 +218,14 @@ public final class BloodMoonCommand implements TabExecutor {
                List<String> o = new ArrayList<>(worlds);
                o.addAll(List.of("15m", "20m", "25m", "30m", "x1", "x2", "x3", "x5"));
                return filter(o, cur);
+            }
+            case "blessing": {
+               if (args.length == 2) {
+                  return filter(List.of("start", "stop", "status", "5m", "10m", "15m", "20m", "30m"), cur);
+               } else if (args.length == 3 && args[1].equalsIgnoreCase("start")) {
+                  return filter(List.of("5m", "10m", "15m", "20m", "30m"), cur);
+               }
+               return List.of();
             }
             case "stop": {
                List<String> o = new ArrayList<>(worlds);
@@ -1359,6 +1370,68 @@ public final class BloodMoonCommand implements TabExecutor {
       }
    }
 
+   private void blessing(CommandSender s, String[] a) {
+      BlessingManager bm = this.plugin.blessing();
+      if (bm == null) {
+         return;
+      }
+      if (a.length == 0 || a[0].equalsIgnoreCase("status") || a[0].equalsIgnoreCase("статус")) {
+         if (bm.isActive()) {
+            s.sendMessage(Util.mini(
+               "<gold>✦ Благословение Луны активно.</gold> <yellow>Осталось:</yellow> <white>"
+                  + this.formatDuration(bm.remainingMs())
+                  + "</white> <gray>|</gray> <yellow>Животных:</yellow> <white>" + bm.totalAnimalsKilled()
+                  + "</white> <gray>|</gray> <yellow>Даров:</yellow> <green>" + bm.totalItemsDropped() + "</green>"
+            ));
+         } else {
+            s.sendMessage(Util.mini(
+               "<gray>Благословение Луны не активно. Запуск: <yellow>/luna blessing start [минуты]</yellow> (только вручную).</gray>"
+            ));
+         }
+         return;
+      }
+
+      String action = a[0].toLowerCase(Locale.ROOT);
+      if (action.equals("stop") || action.equals("стоп") || action.equals("off")) {
+         if (bm.stop(true)) {
+            s.sendMessage(Util.mini("<gold>✦ Благословение Луны остановлено, итоги отправлены в чат.</gold>"));
+         } else {
+            s.sendMessage(Util.mini("<gray>Благословение Луны сейчас не активно.</gray>"));
+         }
+         return;
+      }
+
+      int minutes = bm.defaultDurationMinutes();
+      String durArg = null;
+      if (action.equals("start") || action.equals("старт") || action.equals("on")) {
+         if (a.length >= 2) {
+            durArg = a[1];
+         }
+      } else {
+         durArg = a[0];
+      }
+
+      if (durArg != null) {
+         if (isInteger(durArg)) {
+            minutes = Math.max(1, Integer.parseInt(durArg));
+         } else {
+            Long ms = parseDurationMs(durArg);
+            if (ms != null && ms > 0L) {
+               minutes = Math.max(1, (int)Math.round((double)ms / 60000.0));
+            } else {
+               s.sendMessage(Util.mini("<red>Использование: /luna blessing <start [минуты] | stop | status></red>"));
+               return;
+            }
+         }
+      }
+
+      if (bm.start(minutes)) {
+         s.sendMessage(Util.mini("<gold>✦ Благословение Луны запущено на <white>" + minutes + " мин.</white></gold>"));
+      } else {
+         s.sendMessage(Util.mini("<yellow>Благословение Луны уже активно! Используйте <white>/luna blessing stop</white> для остановки.</yellow>"));
+      }
+   }
+
    private static Long parseDurationMs(String input) {
       if (input == null || input.trim().isEmpty()) return null;
       String str = input.trim().toLowerCase(Locale.ROOT);
@@ -1405,9 +1478,12 @@ public final class BloodMoonCommand implements TabExecutor {
    }
 
    static {
-      for (String s : new String[]{"next", "start", "stop", "difficulty", "boss", "horde", "killmobs", "give", "items", "chances", "reload", "warn", "evolution", "countdown", "cancel", "lightning", "time", "duration", "dynamic", "black", "purple", "blood"}) {
+      for (String s : new String[]{"next", "start", "stop", "difficulty", "boss", "horde", "killmobs", "give", "items", "chances", "reload", "warn", "evolution", "countdown", "cancel", "lightning", "time", "duration", "dynamic", "black", "purple", "blood", "blessing"}) {
          ALIASES.put(s, s);
       }
+      ALIASES.put("bless", "blessing");
+      ALIASES.put("благословение", "blessing");
+      ALIASES.put("благодать", "blessing");
 
       ALIASES.put("proxima", "next");
       ALIASES.put("siguiente", "next");

@@ -38,6 +38,7 @@ public final class BloodMoonPlus extends JavaPlugin {
    private LightningEffectManager lightning;
    private DynamicDifficultyManager dynamicDifficulty;
    private WitherControlManager witherControl;
+   private BlessingManager blessing;
 
    private static BloodMoonPlus instance;
 
@@ -85,6 +86,7 @@ public final class BloodMoonPlus extends JavaPlugin {
       this.lightning = new LightningEffectManager(this);
       this.dynamicDifficulty = new DynamicDifficultyManager(this);
       this.witherControl = new WitherControlManager(this);
+      this.blessing = new BlessingManager(this);
       this.reloadAll();
       Bukkit.getScheduler().runTaskTimer(this, () -> {
          this.schedule.tick();
@@ -112,6 +114,7 @@ public final class BloodMoonPlus extends JavaPlugin {
       Bukkit.getPluginManager().registerEvents(this.deathSummary, this);
       Bukkit.getPluginManager().registerEvents(this.lightning, this);
       Bukkit.getPluginManager().registerEvents(this.dynamicDifficulty, this);
+      Bukkit.getPluginManager().registerEvents(this.blessing, this);
       if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
          new PapiHook(this).register();
          this.getLogger().info("PlaceholderAPI hooked (%bloodmoon_...%).");
@@ -147,6 +150,10 @@ public final class BloodMoonPlus extends JavaPlugin {
 
       if (this.witherControl != null) {
          this.witherControl.shutdown();
+      }
+
+      if (this.blessing != null) {
+         this.blessing.shutdown();
       }
 
       if (this.epicEffects != null) {
@@ -207,6 +214,9 @@ public final class BloodMoonPlus extends JavaPlugin {
       if (this.witherControl != null) {
          this.witherControl.reload();
       }
+      if (this.blessing != null) {
+         this.blessing.reload();
+      }
       this.getLogger().info("LunarWrath reloaded.");
    }
 
@@ -258,6 +268,10 @@ public final class BloodMoonPlus extends JavaPlugin {
 
    public DynamicDifficultyManager dynamicDifficulty() {
       return this.dynamicDifficulty;
+   }
+
+   public BlessingManager blessing() {
+      return this.blessing;
    }
 
    public double getSpeedCap() {
