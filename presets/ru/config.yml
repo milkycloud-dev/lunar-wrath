@@ -46,8 +46,9 @@ schedule:
   skip-if-no-players: true      # no inicia el evento si el mundo está vacío
   warnings-minutes: [10]        # оповещения перед запланированным стартом (только за 10 мин)
   random:
-    min-per-day: 1
+    min-per-day: 3
     max-per-day: 4
+    plan-days: 7
     min-gap-minutes: 90
     min-difficulty: 1.0
     max-difficulty: 10.0

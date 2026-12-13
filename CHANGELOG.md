@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.8 (2026-12-13)
+
+- `schedule.mode: random` now generates and persists a rolling multi-day horizon (`schedule.random.plan-days`, default `7` days ahead) under `random.days.<YYYY-MM-DD>` in `data.yml`, pruning old days automatically and handling midnight grace/warning crossings.
+- Default and Russian preset updated to `3-4` random Blood Moons per day across a 7-day rolling horizon (`min-per-day: 3`, `max-per-day: 4`, `plan-days: 7`, difficulty `x1.0-x10.0`, duration `5-20` min).
+
 ## 1.2.7 (2026-12-13)
 
 - New `schedule.mode: random` mode for unpredictable Blood Moons. Each day generates a random number of events (`min-per-day` to `max-per-day`) separated by at least `min-gap-minutes`, with randomized starting difficulty (`min-difficulty` to `max-difficulty`), randomized duration (`min-duration-minutes` to `max-duration-minutes`), and persistence in `data.yml` across restarts. `hide-upcoming: true` hides generated times from `/luna next` and `/luna schedule`.

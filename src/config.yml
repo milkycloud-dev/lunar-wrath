@@ -47,8 +47,9 @@ schedule:
   skip-if-no-players: true      # do not start when the world is empty
   warnings-minutes: [10]        # warnings before a scheduled start
   random:
-    min-per-day: 1
+    min-per-day: 3
     max-per-day: 4
+    plan-days: 7
     min-gap-minutes: 90
     min-difficulty: 1.0
     max-difficulty: 10.0

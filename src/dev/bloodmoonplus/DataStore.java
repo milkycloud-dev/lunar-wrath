@@ -202,39 +202,48 @@ public final class DataStore {
       }
    }
 
-   String getRandomDate() {
+   java.util.List<java.util.Map<?, ?>> getRandomSlotsForDate(String date) {
       this.lock.lock();
 
-      String var1;
+      java.util.List<java.util.Map<?, ?>> var2;
       try {
-         var1 = this.cfg.getString("random.date", "");
+         if (!this.cfg.contains("random.days." + date)) {
+            return null;
+         }
+         var2 = new ArrayList<>(this.cfg.getMapList("random.days." + date));
       } finally {
          this.lock.unlock();
       }
 
-      return var1;
+      return var2;
    }
 
-   List<java.util.Map<?, ?>> getRandomSlots() {
-      this.lock.lock();
-
-      List<java.util.Map<?, ?>> var1;
-      try {
-         var1 = new ArrayList<>(this.cfg.getMapList("random.slots"));
-      } finally {
-         this.lock.unlock();
-      }
-
-      return var1;
-   }
-
-   void saveRandomDay(String date, List<java.util.Map<String, Object>> slots) {
+   void saveRandomSlotsForDate(String date, java.util.List<java.util.Map<String, Object>> slots) {
       this.lock.lock();
 
       try {
-         this.cfg.set("random.date", date);
-         this.cfg.set("random.slots", slots);
+         this.cfg.set("random.days." + date, slots);
+         this.cfg.set("random.date", null);
+         this.cfg.set("random.slots", null);
          this.dirty = true;
+      } finally {
+         this.lock.unlock();
+      }
+   }
+
+   void pruneRandomDaysBefore(String cutoffDate) {
+      this.lock.lock();
+
+      try {
+         ConfigurationSection sec = this.cfg.getConfigurationSection("random.days");
+         if (sec != null) {
+            for (String key : new ArrayList<>(sec.getKeys(false))) {
+               if (key.compareTo(cutoffDate) < 0) {
+                  this.cfg.set("random.days." + key, null);
+                  this.dirty = true;
+               }
+            }
+         }
       } finally {
          this.lock.unlock();
       }
