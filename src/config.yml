@@ -40,12 +40,21 @@ worlds:
 # ------------------------------------------------------------
 schedule:
   enabled: true
-  mode: weekly                   # weekly | interval
+  mode: weekly                   # weekly | interval | random
   timezone: "UTC"
   interval-hours: 72            # interval mode only
   grace-seconds: 180            # if the server was down at the exact time, still start within this margin
   skip-if-no-players: true      # do not start when the world is empty
   warnings-minutes: [10]        # warnings before a scheduled start
+  random:
+    min-per-day: 1
+    max-per-day: 4
+    min-gap-minutes: 90
+    min-difficulty: 1.0
+    max-difficulty: 10.0
+    min-duration-minutes: 5
+    max-duration-minutes: 20
+    hide-upcoming: true
   days:
     FRIDAY:
       - time: "21:00"

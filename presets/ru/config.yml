@@ -39,12 +39,21 @@ worlds:
 # ------------------------------------------------------------
 schedule:
   enabled: true
-  mode: weekly                   # weekly | interval
+  mode: random                   # weekly | interval | random
   timezone: "Europe/Moscow"
   interval-hours: 72            # solo para modo interval
   grace-seconds: 180            # si el servidor estaba apagado a la hora exacta, aún se dispara dentro de este margen
   skip-if-no-players: true      # no inicia el evento si el mundo está vacío
   warnings-minutes: [10]        # оповещения перед запланированным стартом (только за 10 мин)
+  random:
+    min-per-day: 1
+    max-per-day: 4
+    min-gap-minutes: 90
+    min-difficulty: 1.0
+    max-difficulty: 10.0
+    min-duration-minutes: 5
+    max-duration-minutes: 20
+    hide-upcoming: true
   days:
     MONDAY:
       - time: "14:00"
@@ -390,7 +399,7 @@ dynamic-difficulty:
   # Радиус проверки стояния на месте (в блоках, кемпинг в убежище)
   camping-radius: 4.0
   # Интервал эскалации сложности (в секундах)
-  escalation-interval-seconds: 25
+  escalation-interval-seconds: 20
   # Шаг увеличения сложности за каждое бездействие
   difficulty-step: 0.25
   # Максимальная сложность, до которой может вырасти Луна (0 = без ограничения)
@@ -398,7 +407,7 @@ dynamic-difficulty:
   # Спавнить ли карательную орду монстров вокруг прячущегося игрока
   spawn-punishment-horde: true
   # Количество мобов в карательной орде
-  punishment-horde-count: 5
+  punishment-horde-count: 2
   # Снижать ли сложность при активных убийствах монстров игроками
   decay-on-combat: true
   # Количество убийств монстров, необходимое для снижения сложности на 1 шаг

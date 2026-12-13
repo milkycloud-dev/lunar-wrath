@@ -15,9 +15,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.World;
@@ -38,6 +40,16 @@ public final class ScheduleManager {
    private List<Integer> warnMin = List.of();
    private ScheduleManager.Mode mode = ScheduleManager.Mode.WEEKLY;
    private int intervalHours = 72;
+   private int randomMinPerDay = 1;
+   private int randomMaxPerDay = 4;
+   private int randomMinGapMin = 90;
+   private double randomMinDiff = 1.0;
+   private double randomMaxDiff = 10.0;
+   private int randomMinDur = 5;
+   private int randomMaxDur = 20;
+   private boolean randomHideUpcoming = true;
+   private LocalDate randomDay;
+   private final List<ScheduleManager.Slot> randomSlots = new ArrayList<>();
 
    ScheduleManager(BloodMoonPlus plugin) {
       this.plugin = plugin;
@@ -45,6 +57,8 @@ public final class ScheduleManager {
 
    void reload() {
       this.slots.clear();
+      this.randomSlots.clear();
+      this.randomDay = null;
       this.warned.clear();
       FileConfiguration c = this.plugin.getConfig();
       this.enabled = c.getBoolean("schedule.enabled", true);
@@ -69,6 +83,10 @@ public final class ScheduleManager {
          case "hours":
             this.mode = ScheduleManager.Mode.INTERVAL;
             break;
+         case "random":
+         case "aleatorio":
+            this.mode = ScheduleManager.Mode.RANDOM;
+            break;
          default:
             this.mode = ScheduleManager.Mode.WEEKLY;
       }
@@ -76,6 +94,22 @@ public final class ScheduleManager {
       if (this.mode == ScheduleManager.Mode.INTERVAL) {
          this.intervalHours = Math.max(1, c.getInt("schedule.interval-hours", 72));
          this.plugin.getLogger().info("Modo interval: cada " + this.intervalHours + "h reales");
+      } else if (this.mode == ScheduleManager.Mode.RANDOM) {
+         this.randomMinPerDay = Math.max(0, c.getInt("schedule.random.min-per-day", 1));
+         this.randomMaxPerDay = Math.max(this.randomMinPerDay, c.getInt("schedule.random.max-per-day", 4));
+         this.randomMinGapMin = Math.max(0, c.getInt("schedule.random.min-gap-minutes", 90));
+         this.randomMinDiff = Math.max(0.1, c.getDouble("schedule.random.min-difficulty", 1.0));
+         this.randomMaxDiff = Math.max(this.randomMinDiff, c.getDouble("schedule.random.max-difficulty", 10.0));
+         this.randomMinDur = Math.max(1, c.getInt("schedule.random.min-duration-minutes", 5));
+         this.randomMaxDur = Math.max(this.randomMinDur, c.getInt("schedule.random.max-duration-minutes", 20));
+         this.randomHideUpcoming = c.getBoolean("schedule.random.hide-upcoming", true);
+         this.ensureRandomDay(ZonedDateTime.now(this.zone).toLocalDate());
+         this.plugin.getLogger().info(
+            "Schedule loaded: random mode ("
+               + this.randomMinPerDay + "-" + this.randomMaxPerDay + "/day, diff x"
+               + Util.fmt(this.randomMinDiff) + "-x" + Util.fmt(this.randomMaxDiff)
+               + ", duration " + this.randomMinDur + "-" + this.randomMaxDur + "m, zone " + this.zone + ")"
+         );
       } else {
          ConfigurationSection days = c.getConfigurationSection("schedule.days");
          if (days != null) {
@@ -190,10 +224,110 @@ public final class ScheduleManager {
       if (this.enabled) {
          if (this.mode == ScheduleManager.Mode.INTERVAL) {
             this.tickInterval();
+         } else if (this.mode == ScheduleManager.Mode.RANDOM) {
+            this.tickRandom();
          } else {
             this.tickWeekly();
          }
       }
+   }
+
+   private void ensureRandomDay(LocalDate today) {
+      if (today.equals(this.randomDay) && !this.randomSlots.isEmpty()) {
+         return;
+      }
+      String todayStr = today.toString();
+      this.randomSlots.clear();
+      this.randomDay = today;
+      if (todayStr.equals(this.plugin.data().getRandomDate())) {
+         for (Map<?, ?> m : this.plugin.data().getRandomSlots()) {
+            LocalTime t = parseTime(m.get("time"));
+            if (t != null) {
+               double diff = Util.num(m, "difficulty", this.randomMinDiff);
+               int dur = Math.max(1, (int)Util.num(m, "duration-minutes", (double)this.randomMinDur));
+               this.randomSlots.add(new ScheduleManager.Slot(today.getDayOfWeek(), t, diff, dur, List.of()));
+            }
+         }
+         this.randomSlots.sort(Comparator.comparing(ScheduleManager.Slot::time));
+         return;
+      }
+      ThreadLocalRandom rnd = ThreadLocalRandom.current();
+      int count = this.randomMinPerDay == this.randomMaxPerDay
+         ? this.randomMinPerDay
+         : rnd.nextInt(this.randomMinPerDay, this.randomMaxPerDay + 1);
+      List<Integer> pickedMinutes = new ArrayList<>();
+      for (int i = 0; i < count; i++) {
+         int chosen = -1;
+         for (int attempt = 0; attempt < 60; attempt++) {
+            int candidate = rnd.nextInt(0, 1440);
+            boolean ok = true;
+            for (int existing : pickedMinutes) {
+               if (Math.abs(existing - candidate) < this.randomMinGapMin) {
+                  ok = false;
+                  break;
+               }
+            }
+            if (ok) {
+               chosen = candidate;
+               break;
+            }
+         }
+         if (chosen < 0) {
+            chosen = rnd.nextInt(0, 1440);
+         }
+         pickedMinutes.add(chosen);
+      }
+      pickedMinutes.sort(Integer::compareTo);
+      List<Map<String, Object>> toSave = new ArrayList<>();
+      for (int minuteOfDay : pickedMinutes) {
+         LocalTime t = LocalTime.of(minuteOfDay / 60, minuteOfDay % 60);
+         double rawDiff = this.randomMinDiff >= this.randomMaxDiff
+            ? this.randomMinDiff
+            : this.randomMinDiff + rnd.nextDouble() * (this.randomMaxDiff - this.randomMinDiff);
+         double diff = Math.round(rawDiff * 10.0) / 10.0;
+         int dur = this.randomMinDur == this.randomMaxDur
+            ? this.randomMinDur
+            : rnd.nextInt(this.randomMinDur, this.randomMaxDur + 1);
+         this.randomSlots.add(new ScheduleManager.Slot(today.getDayOfWeek(), t, diff, dur, List.of()));
+         Map<String, Object> entry = new LinkedHashMap<>();
+         entry.put("time", t.format(DateTimeFormatter.ofPattern("HH:mm")));
+         entry.put("difficulty", diff);
+         entry.put("duration-minutes", dur);
+         toSave.add(entry);
+      }
+      this.plugin.data().saveRandomDay(todayStr, toSave);
+      this.plugin.data().flushIfDirty();
+   }
+
+   private void tickRandom() {
+      ZonedDateTime now = ZonedDateTime.now(this.zone);
+      LocalDate today = now.toLocalDate();
+      this.ensureRandomDay(today);
+      if (this.randomSlots.isEmpty()) {
+         return;
+      }
+      for (ScheduleManager.Slot slot : this.randomSlots) {
+         ZonedDateTime at = ZonedDateTime.of(today, slot.time(), this.zone);
+         long past = Duration.between(at, now).getSeconds();
+         String key = "rnd:" + today + "T" + slot.time();
+         if (past >= 0L && past <= (long)this.graceSec) {
+            if (!this.plugin.data().isFired(key)) {
+               this.plugin.data().markFired(key);
+               this.fire(slot);
+            }
+         } else if (past < 0L) {
+            long until = -past;
+            for (int m : this.warnMin) {
+               String wkey = key + "/" + m;
+               if (until <= (long)m * 60L && until > (long)m * 60L - 30L && !this.warned.containsKey(wkey)) {
+                  this.warned.put(wkey, System.currentTimeMillis());
+                  this.warn(slot, m);
+               }
+            }
+         }
+      }
+      long nowMs = System.currentTimeMillis();
+      this.warned.entrySet().removeIf(e -> nowMs - e.getValue() > 3600000L);
    }
 
    private void tickWeekly() {
@@ -385,6 +519,20 @@ public final class ScheduleManager {
          List<String> worlds = this.plugin.getConfig().getStringList("worlds");
          out.add(new ScheduleManager.Upcoming(new ScheduleManager.Slot(null, null, defDiff, defDur, worlds), at));
          return out;
+      } else if (this.mode == ScheduleManager.Mode.RANDOM) {
+         if (this.randomHideUpcoming) {
+            return out;
+         }
+         LocalDate today = now.toLocalDate();
+         this.ensureRandomDay(today);
+         for (ScheduleManager.Slot s : this.randomSlots) {
+            ZonedDateTime at = ZonedDateTime.of(today, s.time(), this.zone);
+            if (at.isAfter(now)) {
+               out.add(new ScheduleManager.Upcoming(s, at));
+            }
+         }
+         out.sort(Comparator.comparing(ScheduleManager.Upcoming::at));
+         return (List<ScheduleManager.Upcoming>)(out.size() > limit ? new ArrayList<>(out.subList(0, limit)) : out);
       } else {
          for (int off = 0; off <= 7; off++) {
             LocalDate date = now.toLocalDate().plusDays((long)off);
@@ -427,6 +575,7 @@ public final class ScheduleManager {
 
    public static enum Mode {
       INTERVAL,
+      RANDOM,
       WEEKLY;
    }
 

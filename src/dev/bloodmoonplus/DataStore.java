@@ -201,4 +201,42 @@ public final class DataStore {
          this.lock.unlock();
       }
    }
+
+   String getRandomDate() {
+      this.lock.lock();
+
+      String var1;
+      try {
+         var1 = this.cfg.getString("random.date", "");
+      } finally {
+         this.lock.unlock();
+      }
+
+      return var1;
+   }
+
+   List<java.util.Map<?, ?>> getRandomSlots() {
+      this.lock.lock();
+
+      List<java.util.Map<?, ?>> var1;
+      try {
+         var1 = new ArrayList<>(this.cfg.getMapList("random.slots"));
+      } finally {
+         this.lock.unlock();
+      }
+
+      return var1;
+   }
+
+   void saveRandomDay(String date, List<java.util.Map<String, Object>> slots) {
+      this.lock.lock();
+
+      try {
+         this.cfg.set("random.date", date);
+         this.cfg.set("random.slots", slots);
+         this.dirty = true;
+      } finally {
+         this.lock.unlock();
+      }
+   }
 }

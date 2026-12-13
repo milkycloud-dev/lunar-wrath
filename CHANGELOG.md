@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.7 (2026-12-13)
+
+- New `schedule.mode: random` mode for unpredictable Blood Moons. Each day generates a random number of events (`min-per-day` to `max-per-day`) separated by at least `min-gap-minutes`, with randomized starting difficulty (`min-difficulty` to `max-difficulty`), randomized duration (`min-duration-minutes` to `max-duration-minutes`), and persistence in `data.yml` across restarts. `hide-upcoming: true` hides generated times from `/luna next` and `/luna schedule`.
+- Russian preset: switched to `schedule.mode: random` (1-4/day, difficulty x1.0-x10.0, duration 5-20 min, `hide-upcoming: true`) and synced Dec 5 TPS tuning (`escalation-interval-seconds: 20`, `punishment-horde-count: 2`).
+
 ## 1.2.6 (2026-11-30)
 
 - Bosses no longer destroy item frames, glow item frames, paintings, armor stands, minecarts, boats, display entities or interaction entities. This covers the Ender Dragon, every Wither (player-built, Nether and moon bosses), their skulls and fireballs, and every boss defined in `bosses.yml`. Both the damage event and the hanging-break event are cancelled when the source is a boss. Blocks are unaffected.
